@@ -38,7 +38,7 @@ Instead of manually editing hundreds of frame tolerances inside the game on high
 
 1. **Record your macro** in Geometry Dash (240 or 480 TPS) using your preferred bot (Eclipse, XDBot, Mega Hack, etc.).
 2. **Import into hyper-5's mod** inside GD and click **`EXPORT`** to save your macro file (rename `.fwc` to `.json` if needed).
-3. Open **[FWC Auto Generator](https://vercel.app)**, select **`240 TPS`** or **`480 TPS`**, and drop your file (or click **Load Demo JSON**).
+3. Open **[FWC Auto Generator](https://fwc-auto-generator.vercel.app)**, select **`240 TPS`** or **`480 TPS`**, and drop your file (or click **Load Demo JSON**).
 4. Adjust threshold cutoffs if needed, then click **`Download ready_for_gd.json`**.
 5. Back in Geometry Dash, click **`IMPORT`** in the Frame Window Counter mod, select `ready_for_gd.json`, and hit **`ACTIVATE ALL`**.
 
