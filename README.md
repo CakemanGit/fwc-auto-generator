@@ -72,7 +72,7 @@ Instead of manually editing hundreds of frame tolerances inside the game on high
 ## 💻 Local Development
 
 ```bash
-git clone https://github.com
+git clone https://github.com/CakemanGit/fwc-auto-generator
 cd fwc-auto-generator
 npm install
 npm run dev
