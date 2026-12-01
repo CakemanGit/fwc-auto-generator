@@ -36,6 +36,13 @@ export interface AssignedClick {
   category: CategoryId;
   field: WindowField;
   pinned: boolean;
+  /** Set only in Hold Only mode: true for a press, false for a release. */
+  press?: boolean;
+}
+
+export interface AssignOptions {
+  /** Measure frame gaps between presses only. Releases copy the previous press. */
+  holdOnly?: boolean;
 }
 
 const TITLE_KEYS = ["name", "level", "title"] as const;
@@ -156,7 +163,12 @@ export function assignClicks(
   multiplier: number,
   rolls: readonly number[],
   overrides: Readonly<Record<number, number>>,
+  options?: AssignOptions,
 ): AssignedClick[] {
+  if (options?.holdOnly) {
+    return assignHoldOnly(clicks, thresholds, multiplier, rolls, overrides);
+  }
+
   const frames = clicks.map(readFrame);
   const scale = multiplier > 0 && Number.isFinite(multiplier) ? multiplier : 1;
 
@@ -175,6 +187,103 @@ export function assignClicks(
       category: categoryForWindow(window),
       field: windowFieldFor(click),
       pinned: override !== undefined,
+    };
+  });
+}
+
+function isExplicitPress(click: ClickRecord): boolean {
+  return click.isHold === true || click.hold === true || click.down === true;
+}
+
+function playerOf(click: ClickRecord): "p1" | "p2" {
+  return click.isPlayer2 === true || click.player2 === true ? "p2" : "p1";
+}
+
+/**
+ * A file with any true isHold / hold / down flag uses those as presses.
+ * Otherwise even events per player are presses and odd events are releases.
+ */
+function pressFlags(clicks: readonly ClickRecord[]): boolean[] {
+  if (clicks.some(isExplicitPress)) return clicks.map(isExplicitPress);
+  const seen = { p1: 0, p2: 0 };
+  return clicks.map((click) => {
+    const player = playerOf(click);
+    const ordinal = seen[player];
+    seen[player] += 1;
+    return ordinal % 2 === 0;
+  });
+}
+
+function assignHoldOnly(
+  clicks: readonly ClickRecord[],
+  thresholds: Thresholds,
+  multiplier: number,
+  rolls: readonly number[],
+  overrides: Readonly<Record<number, number>>,
+): AssignedClick[] {
+  const frames = clicks.map(readFrame);
+  const scale = multiplier > 0 && Number.isFinite(multiplier) ? multiplier : 1;
+  const presses = pressFlags(clicks);
+  const groups: Record<"p1" | "p2", number[]> = { p1: [], p2: [] };
+  for (let index = 0; index < clicks.length; index += 1) {
+    const click = clicks[index];
+    if (presses[index] && click) groups[playerOf(click)].push(index);
+  }
+
+  const decided = new Map<number, { delta: number; window: number; pinned: boolean }>();
+  for (const player of ["p1", "p2"] as const) {
+    const indices = groups[player];
+    const pressFrames = indices.map((index) => frames[index] ?? 0);
+    indices.forEach((index, local) => {
+      const delta = neighborDelta(pressFrames, local);
+      const bucket = bucketForDelta(delta, thresholds, scale);
+      const generated = rollWindow(rolls[index] ?? 0, bucket.min, bucket.max);
+      const override = overrideAt(overrides, index);
+      decided.set(index, {
+        delta,
+        window: clampWindow(override ?? generated),
+        pinned: override !== undefined,
+      });
+    });
+  }
+
+  const widest = bucketForDelta(Number.POSITIVE_INFINITY, thresholds, scale);
+  const lastPress: { p1?: number; p2?: number } = {};
+
+  return clicks.map((click, index) => {
+    const frame = frames[index] ?? 0;
+    const player = playerOf(click);
+    if (presses[index]) {
+      lastPress[player] = index;
+      const row = decided.get(index);
+      const window = row?.window ?? 0;
+      return {
+        index,
+        frame,
+        delta: row?.delta ?? Number.POSITIVE_INFINITY,
+        window,
+        category: categoryForWindow(window),
+        field: windowFieldFor(click),
+        pinned: row?.pinned ?? false,
+        press: true,
+      };
+    }
+
+    const previous = lastPress[player];
+    const copied = previous === undefined ? undefined : decided.get(previous);
+    const override = overrideAt(overrides, index);
+    const generated =
+      copied?.window ?? clampWindow(rollWindow(rolls[index] ?? 0, widest.min, widest.max));
+    const window = clampWindow(override ?? generated);
+    return {
+      index,
+      frame,
+      delta: copied?.delta ?? Number.POSITIVE_INFINITY,
+      window,
+      category: categoryForWindow(window),
+      field: windowFieldFor(click),
+      pinned: override !== undefined,
+      press: false,
     };
   });
 }
@@ -218,7 +327,7 @@ export function formatFrames(value: number): string {
 }
 
 export function defaults(): Thresholds {
-  return usable ?? candidates[0] ?? null;
+  return { ...DEFAULT_THRESHOLDS };
 }
 
 function parseJsonText(text: string): Json {
