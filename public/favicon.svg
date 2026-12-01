@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="FWC Auto Generator">
+  <rect width="32" height="32" rx="7" fill="#0b0b0f"/>
+  <path d="M16 5.5 25.5 11v10L16 26.5 6.5 21V11L16 5.5Z" fill="#14141c" stroke="#ff3b3b" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M16 5.5 25.5 11 16 16.5 6.5 11 16 5.5Z" fill="#8b5cf6"/>
+  <path d="M16 16.5 25.5 11v10L16 26.5V16.5Z" fill="#ff3b3b"/>
+  <path d="M16 16.5 6.5 11v10L16 26.5V16.5Z" fill="#c02626"/>
+</svg>

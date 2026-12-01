@@ -1,0 +1,36 @@
+{
+  "url": "http://127.0.0.1:8080/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "FWC Auto Generator",
+      "hasCanvas": false,
+      "bodyTextLen": 1188,
+      "bodyTextHash": "2ba289185304e2032a2dd0fa33a2794610d966cc60d6b2868893322ef190337d",
+      "bodyTextPrefix": "FWC Auto Generator by CakemanHD Frame windows for Geometry Dash ",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "FWC Auto Generator",
+      "hasCanvas": false,
+      "bodyTextLen": 1188,
+      "bodyTextHash": "2ba289185304e2032a2dd0fa33a2794610d966cc60d6b2868893322ef190337d",
+      "bodyTextPrefix": "FWC Auto Generator by CakemanHD Frame windows for Geometry Dash ",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/app-builder-preview.json"
+}
