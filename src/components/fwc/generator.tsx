@@ -67,14 +67,17 @@ export function Generator() {
   const [dragOver, setDragOver] = useState(false);
   const [copied, setCopied] = useState(false);
   const [rawFwc, setRawFwc] = useState<ArrayBuffer | null>(null);
+  const [holdOnly, setHoldOnly] = useState(false);
 
   const multiplier = multiplierFor(tickrate);
   const ready = macro !== null;
 
   const assigned = useMemo(() => {
     if (!macro) return [];
-    return assignClicks(macro.clicks, thresholds, multiplier, rolls, overrides);
-  }, [macro, thresholds, multiplier, rolls, overrides]);
+    return assignClicks(macro.clicks, thresholds, multiplier, rolls, overrides, {
+      holdOnly,
+    });
+  }, [macro, thresholds, multiplier, rolls, overrides, holdOnly]);
 
   const counts = useMemo(
     () => categoryCounts(assigned.map((row) => row.window)),
@@ -203,7 +206,9 @@ export function Generator() {
     if (!macro) return;
     if (rawFwc) {
       const bytes = buildReadyFwc(rawFwc, assigned.map((row) => row.window));
-      const blob = new Blob([bytes], { type: "application/octet-stream" });
+      const copy = new ArrayBuffer(bytes.byteLength);
+      new Uint8Array(copy).set(bytes);
+      const blob = new Blob([copy], { type: "application/octet-stream" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -307,6 +312,8 @@ export function Generator() {
           thresholds={thresholds}
           multiplier={multiplier}
           tickrate={tickrate}
+          holdOnly={holdOnly}
+          onHoldOnly={setHoldOnly}
           onChange={(key, value) => setThresholds((current) => withThreshold(current, key, value))}
           onReset={() => setThresholds(DEFAULT_THRESHOLDS)}
         />
@@ -320,6 +327,7 @@ export function Generator() {
           onRegenerate={regenerate}
           ready={ready}
           pinnedCount={pinnedCount}
+          holdOnly={holdOnly}
         />
 
         <ExportBar
@@ -495,12 +503,16 @@ function ThresholdCard({
   thresholds,
   multiplier,
   tickrate,
+  holdOnly,
+  onHoldOnly,
   onChange,
   onReset,
 }: {
   thresholds: Thresholds;
   multiplier: number;
   tickrate: Tickrate;
+  holdOnly: boolean;
+  onHoldOnly: (value: boolean) => void;
   onChange: (key: keyof Thresholds, value: number) => void;
   onReset: () => void;
 }) {
@@ -510,8 +522,10 @@ function ThresholdCard({
         <div>
           <h2 className="text-lg font-semibold">Thresholds</h2>
           <p className="max-w-2xl text-sm text-muted">
-            Base cutoffs are 240 TPS frames. 480 TPS multiplies each one by 2. A click uses the
-            smaller gap to the previous or next entry.
+            Base cutoffs are 240 TPS frames. 480 TPS multiplies each one by 2.{" "}
+            {holdOnly
+              ? "Hold Only measures the gap between presses of the same player. Releases keep the window of the press before them."
+              : "A click uses the smaller gap to the previous or next entry."}
           </p>
         </div>
         <button
@@ -523,6 +537,33 @@ function ThresholdCard({
           Reset
         </button>
       </div>
+
+      <button
+        type="button"
+        role="switch"
+        aria-checked={holdOnly}
+        onClick={() => onHoldOnly(!holdOnly)}
+        className="mt-4 flex w-full items-center justify-between gap-4 rounded-xl border border-line bg-bg px-4 py-3 text-left"
+      >
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold">Hold Only</span>
+          <span className="mt-0.5 block text-sm text-muted">
+            Measure frame delta only between button presses, ignoring release events
+          </span>
+        </span>
+        <span
+          className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
+            holdOnly ? "bg-primary" : "bg-raised"
+          }`}
+          aria-hidden="true"
+        >
+          <span
+            className={`absolute top-0.5 size-6 rounded-full bg-fg shadow transition-transform ${
+              holdOnly ? "translate-x-5" : "translate-x-0.5"
+            }`}
+          />
+        </span>
+      </button>
 
       {tickrate === 480 ? (
         <p className="mt-3 text-sm font-medium text-accent">
@@ -644,6 +685,7 @@ function PreviewTable({
   onRegenerate,
   ready,
   pinnedCount,
+  holdOnly,
 }: {
   rows: AssignedClick[];
   onEdit: (index: number, value: number) => void;
@@ -651,6 +693,7 @@ function PreviewTable({
   onRegenerate: () => void;
   ready: boolean;
   pinnedCount: number;
+  holdOnly: boolean;
 }) {
   const visible = rows.slice(0, PREVIEW_LIMIT);
   const hidden = Math.max(0, rows.length - visible.length);
@@ -665,6 +708,9 @@ function PreviewTable({
               ? "The first 50 clicks will land here."
               : `First ${visible.length} of ${rows.length}. Edits are written into the download.`}
             {pinnedCount > 0 ? ` ${pinnedCount} hand edit${pinnedCount === 1 ? "" : "s"} kept.` : ""}
+            {holdOnly && rows.length > 0
+              ? " Releases stay in the file and copy the previous press."
+              : ""}
           </p>
         </div>
         <button
@@ -707,7 +753,14 @@ function PreviewTable({
                 return (
                   <tr key={row.index} className={row.pinned ? "bg-accent/10" : "odd:bg-bg/40"}>
                     <td className="px-4 py-2 font-mono tabular-nums text-muted">{row.index + 1}</td>
-                    <td className="px-3 py-2 font-mono tabular-nums">{formatFrames(row.frame)}</td>
+                    <td className="px-3 py-2">
+                      <div className="font-mono tabular-nums">{formatFrames(row.frame)}</div>
+                      {row.press === undefined ? null : (
+                        <div className={`text-xs ${row.press ? "text-accent" : "text-muted"}`}>
+                          {row.press ? "Hold" : "Release"}
+                        </div>
+                      )}
+                    </td>
                     <td className="px-3 py-2 font-mono tabular-nums">{formatFrames(row.delta)}</td>
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-1">
